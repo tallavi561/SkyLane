@@ -1,3 +1,6 @@
 node_modules/
 *.log
 .env
+bin/
+obj/
+moculi-dotnet.zip

@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Moculi.AspNetCore</PackageId>
+    <RootNamespace>Moculi</RootNamespace>
+    <Description>Moculi for ASP.NET Core: one log per request (method, path, status, duration), and X-Trace-Id read on the way in and passed on to the services you call.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Moculi.Extensions.Logging\Moculi.Extensions.Logging.csproj" />
+  </ItemGroup>
+
+</Project>

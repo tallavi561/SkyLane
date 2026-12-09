@@ -1,25 +1,18 @@
 #!/usr/bin/env bash
-# Installs dependencies (if needed) and starts all three SkyLane services in
-# the background, logging to logs/*.log. Stop them with ./stop.sh.
+# Starts all three SkyLane services (.NET 8) in the background, logging to logs/*.log.
+# Stop them with ./stop.sh. `dotnet run` restores and builds on first run.
 set -e
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$root/logs"
 
-if [ -z "$MOSES_API_KEY" ]; then
-  echo "MOSES_API_KEY is not set - MoSes will reject this app's logs and heartbeats (401)."
-  echo "Create a key in MoSes (Settings -> Environments and keys), then: export MOSES_API_KEY=msk_..."
+if [ -z "$MOCULI_API_KEY" ]; then
+  echo "MOCULI_API_KEY is not set - Moculi will reject this app's logs and heartbeats (401)."
+  echo "Create a key in Moculi (Settings -> Environments and keys), then: export MOCULI_API_KEY=msk_..."
 fi
 
-for svc in drone-fleet-service pricing-service order-service; do
-  if [ ! -d "$root/$svc/node_modules" ]; then
-    echo "Installing dependencies in $svc..."
-    (cd "$root/$svc" && npm install)
-  fi
-done
-
-(cd "$root/drone-fleet-service" && npm start > "$root/logs/drone-fleet-service.log" 2>&1 &)
-(cd "$root/pricing-service" && npm start > "$root/logs/pricing-service.log" 2>&1 &)
-(cd "$root/order-service" && npm start > "$root/logs/order-service.log" 2>&1 &)
+(cd "$root/drone-fleet-service" && dotnet run > "$root/logs/drone-fleet-service.log" 2>&1 &)
+(cd "$root/pricing-service" && dotnet run > "$root/logs/pricing-service.log" 2>&1 &)
+(cd "$root/order-service" && dotnet run > "$root/logs/order-service.log" 2>&1 &)
 
 echo "drone-fleet-service -> http://localhost:4001 (logs/drone-fleet-service.log)"
 echo "pricing-service     -> http://localhost:4002 (logs/pricing-service.log)"

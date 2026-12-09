@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Moculi.Client</PackageId>
+    <Description>Send logs, heartbeats and trace ids from a .NET service to Moculi: a background queue, batching with gzip, retries, no blocking.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Moculi.Tests" />
+  </ItemGroup>
+
+</Project>
