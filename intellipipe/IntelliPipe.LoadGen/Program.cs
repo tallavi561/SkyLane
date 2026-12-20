@@ -12,6 +12,7 @@ builder.Logging.AddMoculi(o =>
 {
     o.ServiceName = "intellipipe-load-gen";
     o.Description = "Synthetic client load generator sending mixed small/large requests with tenantId and idempotencyKey";
+    o.Url = Environment.GetEnvironmentVariable("MOCULI_URL") is { Length: > 0 } u ? u : "https://api.moculi.com";
     o.Calls = ["intellipipe-api-gateway"];
 });
 builder.Services.AddMoculiTracePropagation();

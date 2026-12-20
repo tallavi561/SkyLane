@@ -35,6 +35,7 @@ public static class ServiceBootstrap
         {
             o.ServiceName = serviceName;
             o.Description = description;
+            o.Url = Environment.GetEnvironmentVariable("MOCULI_URL") is { Length: > 0 } u ? u : "https://api.moculi.com";
             if (calls is not null)
                 o.Calls = calls.ToList();
         });

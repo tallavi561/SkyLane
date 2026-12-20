@@ -20,6 +20,7 @@ $moculiKey = $env:MOCULI_API_KEY
 if (-not $moculiKey) { $moculiKey = [Environment]::GetEnvironmentVariable("MOCULI_API_KEY", "User") }
 $moculiUrl = $env:MOCULI_URL
 if (-not $moculiUrl) { $moculiUrl = [Environment]::GetEnvironmentVariable("MOCULI_URL", "User") }
+if (-not $moculiUrl) { $moculiUrl = "https://api.moculi.com" }
 
 $tabEnv = ""
 if ($moculiKey) {
@@ -28,9 +29,7 @@ if ($moculiKey) {
 else {
     Write-Host "MOCULI_API_KEY is not set - services will run normally with Moculi reporting disabled." -ForegroundColor Yellow
 }
-if ($moculiUrl) {
-    $tabEnv += "`$env:MOCULI_URL = '$($moculiUrl.Replace("'", "''"))'; "
-}
+$tabEnv += "`$env:MOCULI_URL = '$($moculiUrl.Replace("'", "''"))'; "
 
 $buildFlag = if ($NoBuild) { " --no-build" } else { "" }
 

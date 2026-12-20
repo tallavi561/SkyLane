@@ -13,6 +13,7 @@ builder.Logging.AddMoculi(o =>
 {
     o.ServiceName = "fleetstream-telemetry-gen";
     o.Description = "Synthetic GPS telemetry generator with regional bursts";
+    o.Url = Environment.GetEnvironmentVariable("MOCULI_URL") is { Length: > 0 } u ? u : "https://api.moculi.com";
     o.Calls = ["fleetstream-ingest-api"];
 });
 builder.Services.AddMoculiTracePropagation();
