@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IntelliPipe — Sync Pipeline & AI Mock Harness</title>
+  <style>
+    :root {
+      --bg: #0c0f16;
+      --panel: #131823;
+      --panel-2: #192130;
+      --border: #263145;
+      --text: #e6edf7;
+      --muted: #8fa3bd;
+      --indigo: #818cf8;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --green: #10b981;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px;
+    }
+    .gt-banner {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 8px 16px; background: #141b26; border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .gt-banner.active { background: #2c1418; border-bottom-color: #7f1d1d; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+      border-radius: 999px; font-weight: 600; font-size: 11px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    }
+    .pill.fault { background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+    .pill.ok { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.4); color: #a7f3d0; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 16px; }
+    header span { color: var(--muted); font-size: 12px; }
+    .kpis {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 14px 16px 0;
+    }
+    @media (max-width: 980px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+    }
+    .kpi .label { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .kpi .val { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .val.warn { color: var(--amber); }
+    .val.err { color: var(--red); }
+    .grid {
+      display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; padding: 14px 16px;
+    }
+    @media (max-width: 1040px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0; font-size: 12px; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted); display: flex; justify-content: space-between;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { padding: 6px 7px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { color: var(--muted); font-weight: 600; font-size: 10.5px; text-transform: uppercase; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .badge {
+      padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700;
+      display: inline-block;
+    }
+    .b-200 { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .b-429 { background: rgba(245,158,11,0.22); color: #fde68a; }
+    .b-5xx { background: rgba(239,68,68,0.22); color: #fecaca; }
+    .b-drift { background: rgba(192,132,252,0.25); color: #e9d5ff; }
+    .b-qual { background: rgba(245,158,11,0.25); color: #fed7aa; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    select, input {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 6px; font-size: 12px;
+    }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 8px 10px; border-radius: 7px; font-size: 12px;
+      font-weight: 600; transition: 0.15s;
+    }
+    button:hover { border-color: var(--indigo); }
+    button.active { background: rgba(239,68,68,0.22); border-color: var(--red); color: #fee2e2; }
+    .fault-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .fault-grid button { text-align: left; }
+    .fault-grid button small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; font-size: 10px; }
+    .launch-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .clear { grid-column: span 2; text-align: center !important; background: #1e293b; }
+  </style>
+</head>
+<body>
+  <div id="gtBanner" class="gt-banner">
+    <strong>GROUND TRUTH</strong>
+    <span class="pill ok">No active faults</span>
+  </div>
+  <header>
+    <div>
+      <h1>IntelliPipe — Sync Pipeline &amp; AI Gateway Monitor</h1>
+      <span>System B &bull; Ports 4200–4203 &bull; Deep Sync Chains, p99 &amp; Silent Regression</span>
+    </div>
+    <span id="connStatus" class="mono">connecting...</span>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="label">p50 / p99 (ms)</div><div id="kpiP99" class="val">0 / 0</div></div>
+    <div class="kpi"><div class="label">Amplification</div><div id="kpiAmp" class="val">1.00x</div></div>
+    <div class="kpi"><div class="label">429 Quota</div><div id="kpi429" class="val">0</div></div>
+    <div class="kpi"><div class="label">504 Timeouts</div><div id="kpi504" class="val">0</div></div>
+    <div class="kpi"><div class="label">Drift / Low Conf</div><div id="kpiDrift" class="val">0 / 0</div></div>
+    <div class="kpi"><div class="label">Algo RSS (MB)</div><div id="kpiRss" class="val">0</div></div>
+  </section>
+
+  <main class="grid">
+    <section class="card">
+      <h2><span>Live Requests Table</span><span id="totalReq" class="mono">0 total</span></h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th><th>Trace</th><th>Tenant</th><th>Size</th>
+              <th>Status</th><th>Latency</th><th>Tries</th><th>Confidence</th><th>Flags</th>
+            </tr>
+          </thead>
+          <tbody id="reqTable">
+            <tr><td colspan="9" style="color:var(--muted)">Waiting for traffic...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <h2><span>Manual Request Launcher</span><span class="mono">via API Gateway :4200</span></h2>
+        <div class="controls">
+          <label>Tenant
+            <select id="tenantSelect">
+              <option value="tenant-alpha">tenant-alpha</option>
+              <option value="tenant-beta">tenant-beta</option>
+              <option value="tenant-gamma">tenant-gamma</option>
+              <option value="all">all (for faults)</option>
+            </select>
+          </label>
+          <label>TTL (s)
+            <input id="ttlInput" type="number" value="60" min="5" max="600" style="width:72px" />
+          </label>
+        </div>
+        <div class="launch-row">
+          <button onclick="launch('small', false)">Send Small</button>
+          <button onclick="launch('large', false)">Send Large</button>
+          <button onclick="launch('large', true)">Burst x10</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Fault Switches (AI Mock &amp; Algo)</span><span class="mono">Ground Truth Isolated</span></h2>
+        <div class="fault-grid" id="faultGrid">
+          <button data-fault="timeout_cascade" data-target="intellipipe-ai-mock">Timeout Cascade<small>3.4s delay &rarr; GW 504</small></button>
+          <button data-fault="rate_limit_429" data-target="intellipipe-ai-mock">Rate Limit 429<small>Block selected tenant</small></button>
+          <button data-fault="retry_storm" data-target="intellipipe-ai-mock">Retry Storm<small>503 + no jitter</small></button>
+          <button data-fault="tail_latency_p99" data-target="intellipipe-ai-mock">Tail Spike (p99)<small>Slow ~25% of large</small></button>
+          <button data-fault="memory_cpu_spike" data-target="intellipipe-algo-engine">Memory / CPU Spike<small>Leak RSS + CPU load</small></button>
+          <button data-fault="schema_drift" data-target="intellipipe-ai-mock">Schema Drift<small>200 OK + ParseError</small></button>
+          <button data-fault="quality_regression" data-target="intellipipe-ai-mock" style="grid-column:span 2">Silent Quality Regression<small>200 OK with confidence &lt; 0.40</small></button>
+          <button class="clear" id="clearAllBtn">Clear All Active Faults</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Orchestrator Resilience Controls</span></h2>
+        <div class="controls">
+          <label><input type="checkbox" id="cbToggle" onchange="updateOpts()" /> Circuit Breaker</label>
+          <label><input type="checkbox" id="jitterToggle" checked onchange="updateOpts()" /> Retry Jitter</label>
+          <span id="circuitBadge" class="pill ok">CB Closed</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let activeFaultSet = new Set();
+
+    async function launch(size, burst) {
+      const t = document.getElementById('tenantSelect').value;
+      await fetch('/launch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: t === 'all' ? 'tenant-alpha' : t, size, burst })
+      });
+    }
+
+    async function updateOpts() {
+      await fetch('/options', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          circuitBreakerEnabled: document.getElementById('cbToggle').checked,
+          retryJitterEnabled: document.getElementById('jitterToggle').checked,
+          maxRetries: 2,
+          gatewayTimeoutMs: 2500
+        })
+      });
+    }
+
+    function statusBadge(code) {
+      const cls = code === 200 ? 'b-200' : code === 429 ? 'b-429' : 'b-5xx';
+      return `<span class="badge ${cls}">${code}</span>`;
+    }
+
+    function render(state) {
+      document.getElementById('kpiP99').textContent = `${state.latency.p50Ms} / ${state.latency.p99Ms}`;
+      document.getElementById('kpiP99').className = 'val' + (state.latency.p99Ms > 1500 ? ' err' : state.latency.p99Ms > 800 ? ' warn' : '');
+      const ampEl = document.getElementById('kpiAmp');
+      ampEl.textContent = `${state.amplificationFactor.toFixed(2)}x`;
+      ampEl.className = 'val' + (state.amplificationFactor > 1.5 ? ' err' : state.amplificationFactor > 1.15 ? ' warn' : '');
+      document.getElementById('kpi429').textContent = state.count429;
+      document.getElementById('kpi504').textContent = state.count504;
+      document.getElementById('kpiDrift').textContent = `${state.driftCount} / ${state.degradedCount}`;
+      document.getElementById('kpiRss').textContent = `${state.algoRssMb}${state.algoLeakedMb > 0 ? ` (+${state.algoLeakedMb})` : ''}`;
+      document.getElementById('totalReq').textContent = `${state.totalRequests} total`;
+
+      const cbBadge = document.getElementById('circuitBadge');
+      cbBadge.textContent = state.circuitOpen ? 'CB OPEN' : 'CB Closed';
+      cbBadge.className = state.circuitOpen ? 'pill fault' : 'pill ok';
+
+      activeFaultSet = new Set((state.activeFaults || []).map(f => f.faultType));
+      document.querySelectorAll('#faultGrid button[data-fault]').forEach(btn => {
+        btn.classList.toggle('active', activeFaultSet.has(btn.dataset.fault));
+      });
+
+      const banner = document.getElementById('gtBanner');
+      if (state.activeFaults && state.activeFaults.length > 0) {
+        banner.classList.add('active');
+        banner.innerHTML = '<strong>GROUND TRUTH</strong>' + state.activeFaults.map(f => {
+          const left = f.endTs ? Math.max(0, Math.round((new Date(f.endTs) - Date.now()) / 1000)) + 's' : '∞';
+          return `<span class="pill fault">${f.faultType} &bull; ${f.tenantId || 'all'} &bull; ${left} (${f.incidentId})</span>`;
+        }).join('');
+      } else {
+        banner.classList.remove('active');
+        banner.innerHTML = '<strong>GROUND TRUTH</strong><span class="pill ok">No active faults</span>';
+      }
+
+      const tbody = document.getElementById('reqTable');
+      if (!state.requests || state.requests.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted)">Waiting for traffic...</td></tr>';
+      } else {
+        tbody.innerHTML = state.requests.map(r => {
+          const flags = [];
+          if (r.schemaDrift) flags.push('<span class="badge b-drift">DRIFT</span>');
+          if (r.qualityDegraded) flags.push('<span class="badge b-qual">LOW CONF</span>');
+          return `<tr>
+            <td class="mono">${new Date(r.ts).toLocaleTimeString()}</td>
+            <td class="mono">${(r.traceId || '').slice(0, 8)}</td>
+            <td>${r.tenantId}</td>
+            <td>${r.size}</td>
+            <td>${statusBadge(r.statusCode)}</td>
+            <td class="mono">${r.latencyMs.toFixed(0)}ms</td>
+            <td class="mono">${r.attempts}</td>
+            <td class="mono">${r.confidence != null ? r.confidence.toFixed(3) : '-'}</td>
+            <td>${flags.join(' ')}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+
+    document.querySelectorAll('#faultGrid button[data-fault]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const faultType = btn.dataset.fault;
+        if (activeFaultSet.has(faultType)) {
+          await fetch(`/faults/${faultType}`, { method: 'DELETE' });
+        } else {
+          await fetch('/faults', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              faultType,
+              targetService: btn.dataset.target,
+              tenantId: document.getElementById('tenantSelect').value,
+              ttlSeconds: parseInt(document.getElementById('ttlInput').value, 10) || 60
+            })
+          });
+        }
+      });
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', async () => {
+      await fetch('/faults/clear', { method: 'POST' });
+    });
+
+    const es = new EventSource('/ui/events');
+    es.onopen = () => { document.getElementById('connStatus').textContent = 'SSE live'; };
+    es.onerror = () => { document.getElementById('connStatus').textContent = 'reconnecting...'; };
+    es.onmessage = (e) => render(JSON.parse(e.data));
+  </script>
+</body>
+</html>

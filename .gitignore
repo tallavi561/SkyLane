@@ -1,6 +1,11 @@
-node_modules/
-*.log
-.env
 bin/
 obj/
-moculi-dotnet.zip
+*.log
+*.user
+*.suo
+.vs/
+.vscode/
+.env
+.env.local
+ground-truth/*.jsonl
+*.zip

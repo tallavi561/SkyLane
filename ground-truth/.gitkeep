@@ -1,0 +1,2 @@
+# Ground Truth JSONL files are written here by Fault Controllers at runtime.
+# Do NOT index this directory in your monitoring system.

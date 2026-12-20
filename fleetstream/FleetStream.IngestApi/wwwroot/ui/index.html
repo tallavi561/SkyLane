@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FleetStream — Live Telemetry & Fault Harness</title>
+  <style>
+    :root {
+      --bg: #0b1017;
+      --panel: #121923;
+      --panel-2: #182230;
+      --border: #243246;
+      --text: #e6edf7;
+      --muted: #8fa3bd;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --magenta: #e879f9;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px;
+    }
+    .gt-banner {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 8px 16px; background: #141b26; border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .gt-banner.active { background: #2c1418; border-bottom-color: #7f1d1d; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+      border-radius: 999px; font-weight: 600; font-size: 11px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    }
+    .pill.fault { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+    .pill.ok { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #a7f3d0; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.3px; }
+    header span { color: var(--muted); font-size: 12px; }
+    .grid {
+      display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; padding: 14px 16px;
+    }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0; font-size: 12px; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted); display: flex; justify-content: space-between;
+    }
+    .kpis {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .kpi {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+    }
+    .kpi .label { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .kpi .val { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .val.warn { color: var(--amber); }
+    .val.err { color: var(--red); }
+    canvas {
+      width: 100%; height: 390px; display: block; border-radius: 8px;
+      background: #080d14; border: 1px solid var(--border);
+    }
+    .legend { display: flex; gap: 14px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    select, input {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 6px; font-size: 12px;
+    }
+    .fault-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 8px 10px; border-radius: 7px; font-size: 12px;
+      font-weight: 600; text-align: left; transition: 0.15s;
+    }
+    button:hover { border-color: var(--cyan); }
+    button.active {
+      background: rgba(239,68,68,0.22); border-color: var(--red); color: #fee2e2;
+    }
+    button.clear { background: #1e293b; text-align: center; grid-column: span 2; }
+    button small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; font-size: 10px; }
+    .alerts-list { max-height: 195px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .alert-row {
+      background: var(--panel-2); border-left: 3px solid var(--amber); padding: 6px 8px;
+      border-radius: 4px; font-size: 11px; display: flex; justify-content: space-between; gap: 8px;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div id="gtBanner" class="gt-banner">
+    <strong>GROUND TRUTH</strong>
+    <span id="gtItems" class="pill ok">No active faults</span>
+  </div>
+  <header>
+    <div>
+      <h1>FleetStream — Live Stream &amp; Queue Monitor</h1>
+      <span>System A &bull; Ports 4100–4103 &bull; Zero-Contamination Test Harness</span>
+    </div>
+    <span id="connStatus" class="mono">connecting...</span>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>
+        <span>Live Fleet Map (Canvas &bull; TLV Area)</span>
+        <span id="deviceCount" class="mono">0 units</span>
+      </h2>
+      <canvas id="fleetCanvas" width="760" height="390"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--cyan)"></i>Normal</span>
+        <span><i class="dot" style="background:var(--amber)"></i>Geo-Fence Alert</span>
+        <span><i class="dot" style="background:var(--magenta)"></i>Stale State (Cache Drift)</span>
+        <span><i class="dot" style="background:var(--red)"></i>Clock Skew / Poison</span>
+        <span><i class="dot" style="background:rgba(245,158,11,0.45);border-radius:2px"></i>Restricted Zone</span>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <h2><span>Load &amp; Queue Metrics</span><span id="clockTs" class="mono">--</span></h2>
+        <div class="kpis">
+          <div class="kpi"><div class="label">Ingest RPS</div><div id="kpiRps" class="val">0</div></div>
+          <div class="kpi"><div class="label">Consumer Lag</div><div id="kpiLag" class="val">0</div></div>
+          <div class="kpi"><div class="label">DLQ Size</div><div id="kpiDlq" class="val">0</div></div>
+          <div class="kpi"><div class="label">Event Lag (ms)</div><div id="kpiEventLag" class="val">0</div></div>
+          <div class="kpi"><div class="label">Stale / Drift</div><div id="kpiStale" class="val">0</div></div>
+          <div class="kpi"><div class="label">Dup / Locks</div><div id="kpiDupLock" class="val">0/0</div></div>
+        </div>
+        <div id="groupLagText" class="mono" style="font-size:11px;color:var(--muted)">groups: -</div>
+      </div>
+
+      <div class="card">
+        <h2><span>Fault Controller</span><span class="mono">Ground Truth Isolated</span></h2>
+        <div class="controls">
+          <label>Tenant
+            <select id="tenantSelect">
+              <option value="all">all</option>
+              <option value="tenant-alpha">tenant-alpha</option>
+              <option value="tenant-beta">tenant-beta</option>
+              <option value="tenant-gamma">tenant-gamma</option>
+            </select>
+          </label>
+          <label>TTL (s)
+            <input id="ttlInput" type="number" value="60" min="5" max="600" style="width:72px" />
+          </label>
+        </div>
+        <div class="fault-grid" id="faultGrid">
+          <button data-fault="lag_spike" data-target="fleetstream-geofence-worker">Lag Spike<small>Slow worker + burst</small></button>
+          <button data-fault="poison_pill" data-target="fleetstream-geofence-worker">Poison Pill<small>Bad payload &rarr; DLQ</small></button>
+          <button data-fault="clock_skew" data-target="fleetstream-ingest-api">Clock Skew<small>eventTs -2..10m</small></button>
+          <button data-fault="duplicate_storm" data-target="fleetstream-state-worker">Duplicate Storm<small>Skip offset commit</small></button>
+          <button data-fault="cache_drift" data-target="fleetstream-state-worker">Cache Drift<small>Stale 200 OK reads</small></button>
+          <button data-fault="db_lock" data-target="fleetstream-state-worker">DB Lock<small>Tx timeout + lag</small></button>
+          <button class="clear" id="clearAllBtn">Clear All Active Faults</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Recent Geo-Fence Alerts</span><span id="alertCount" class="mono">0</span></h2>
+        <div id="alertsList" class="alerts-list">
+          <div style="color:var(--muted)">No alerts yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MIN_LAT = 32.043, MAX_LAT = 32.117, MIN_LNG = 34.742, MAX_LNG = 34.818;
+    const ZONE = { minLat: 32.068, maxLat: 32.085, minLng: 34.770, maxLng: 34.792 };
+    const canvas = document.getElementById('fleetCanvas');
+    const ctx = canvas.getContext('2d');
+    let activeFaultSet = new Set();
+
+    function project(lat, lng) {
+      const x = ((lng - MIN_LNG) / (MAX_LNG - MIN_LNG)) * canvas.width;
+      const y = (1 - (lat - MIN_LAT) / (MAX_LAT - MIN_LAT)) * canvas.height;
+      return [x, y];
+    }
+
+    function drawMap(devices) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Grid
+      ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 8; i++) {
+        ctx.beginPath(); ctx.moveTo((canvas.width / 8) * i, 0); ctx.lineTo((canvas.width / 8) * i, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, (canvas.height / 6) * i); ctx.lineTo(canvas.width, (canvas.height / 6) * i); ctx.stroke();
+      }
+      // Restricted zone
+      const [zx1, zy1] = project(ZONE.maxLat, ZONE.minLng);
+      const [zx2, zy2] = project(ZONE.minLat, ZONE.maxLng);
+      ctx.fillStyle = 'rgba(245,158,11,0.14)';
+      ctx.strokeStyle = 'rgba(245,158,11,0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(zx1, zy1, zx2 - zx1, zy2 - zy1);
+      ctx.strokeRect(zx1, zy1, zx2 - zx1, zy2 - zy1);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '11px monospace';
+      ctx.fillText('TLV-Restricted-Zone-A', zx1 + 6, zy1 + 15);
+
+      for (const d of devices) {
+        const [x, y] = project(d.lat, d.lng);
+        let color = '#22d3ee';
+        if (d.isFaulted) color = '#ef4444';
+        else if (d.isStale) color = '#e879f9';
+        else if (d.inGeoFence) color = '#f59e0b';
+
+        ctx.beginPath();
+        ctx.arc(x, y, d.isStale || d.inGeoFence ? 6 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = 'rgba(230,237,247,0.75)';
+        ctx.font = '9px monospace';
+        ctx.fillText(d.deviceId, x + 7, y + 3);
+      }
+    }
+
+    function render(state) {
+      document.getElementById('clockTs').textContent = new Date(state.ts).toLocaleTimeString();
+      document.getElementById('deviceCount').textContent = `${state.devices.length} units`;
+      document.getElementById('kpiRps').textContent = state.rps;
+      const lagEl = document.getElementById('kpiLag');
+      lagEl.textContent = state.totalLag;
+      lagEl.className = 'val' + (state.totalLag > 50 ? ' err' : state.totalLag > 15 ? ' warn' : '');
+      const dlqEl = document.getElementById('kpiDlq');
+      dlqEl.textContent = state.dlqSize;
+      dlqEl.className = 'val' + (state.dlqSize > 0 ? ' err' : '');
+      const evLagEl = document.getElementById('kpiEventLag');
+      evLagEl.textContent = Math.round(state.maxEventLagMs);
+      evLagEl.className = 'val' + (state.maxEventLagMs > 60000 ? ' err' : state.maxEventLagMs > 5000 ? ' warn' : '');
+      document.getElementById('kpiStale').textContent = state.staleCount;
+      document.getElementById('kpiDupLock').textContent = `${state.duplicateCount}/${state.lockTimeouts}`;
+
+      const groups = Object.entries(state.groupLags || {}).map(([k, v]) => `${k}:${v}`).join(' | ');
+      document.getElementById('groupLagText').textContent = `groups: ${groups || '-'}`;
+
+      activeFaultSet = new Set((state.activeFaults || []).map(f => f.faultType));
+      document.querySelectorAll('#faultGrid button[data-fault]').forEach(btn => {
+        btn.classList.toggle('active', activeFaultSet.has(btn.dataset.fault));
+      });
+
+      const banner = document.getElementById('gtBanner');
+      if (state.activeFaults && state.activeFaults.length > 0) {
+        banner.classList.add('active');
+        banner.innerHTML = '<strong>GROUND TRUTH</strong>' + state.activeFaults.map(f => {
+          const left = f.endTs ? Math.max(0, Math.round((new Date(f.endTs) - Date.now()) / 1000)) + 's' : '∞';
+          return `<span class="pill fault">${f.faultType} &bull; ${f.tenantId || 'all'} &bull; ${left} (${f.incidentId})</span>`;
+        }).join('');
+      } else {
+        banner.classList.remove('active');
+        banner.innerHTML = '<strong>GROUND TRUTH</strong><span class="pill ok">No active faults</span>';
+      }
+
+      document.getElementById('alertCount').textContent = (state.alerts || []).length;
+      const list = document.getElementById('alertsList');
+      if (!state.alerts || state.alerts.length === 0) {
+        list.innerHTML = '<div style="color:var(--muted)">No alerts yet.</div>';
+      } else {
+        list.innerHTML = state.alerts.slice(0, 12).map(a =>
+          `<div class="alert-row"><span><strong>${a.deviceId}</strong> (${a.tenantId}) — ${a.reason}</span><span class="mono">${new Date(a.detectedTs).toLocaleTimeString()}</span></div>`
+        ).join('');
+      }
+
+      drawMap(state.devices || []);
+    }
+
+    document.querySelectorAll('#faultGrid button[data-fault]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const faultType = btn.dataset.fault;
+        if (activeFaultSet.has(faultType)) {
+          await fetch(`/faults/${faultType}`, { method: 'DELETE' });
+        } else {
+          await fetch('/faults', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              faultType,
+              targetService: btn.dataset.target,
+              tenantId: document.getElementById('tenantSelect').value,
+              ttlSeconds: parseInt(document.getElementById('ttlInput').value, 10) || 60
+            })
+          });
+        }
+      });
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', async () => {
+      await fetch('/faults/clear', { method: 'POST' });
+    });
+
+    const es = new EventSource('/ui/events');
+    es.onopen = () => { document.getElementById('connStatus').textContent = 'SSE live'; };
+    es.onerror = () => { document.getElementById('connStatus').textContent = 'reconnecting...'; };
+    es.onmessage = (e) => render(JSON.parse(e.data));
+  </script>
+</body>
+</html>
